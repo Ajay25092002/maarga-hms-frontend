@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Plus, RefreshCw, Wallet } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AppFooter from "../Components/Layout/AppFooter";
@@ -39,6 +39,7 @@ export default function Payments() {
 
   const [filters, setFilters] = useState(initialFilters);
   const [payments, setPayments] = useState([]);
+  const [paymentSummary, setPaymentSummary] = useState({});
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [usersLoading, setUsersLoading] = useState(true);
@@ -80,9 +81,11 @@ export default function Payments() {
       const rows = normalizeList(payload);
 
       setPayments(rows);
+      setPaymentSummary(payload.summary || {});
       setPagination(getPagination(payload, page, 10, rows.length));
     } catch (err) {
       setPayments([]);
+      setPaymentSummary({});
       setPagination({
         ...initialPagination,
         page,
@@ -113,8 +116,6 @@ export default function Payments() {
     setPage(1);
     setFilters({ ...initialFilters });
   };
-
-  const summaryPayments = useMemo(() => payments, [payments]);
 
   return (
     <div
@@ -189,7 +190,7 @@ export default function Payments() {
             <p className="text-sm text-red-500">{usersError}</p>
           )}
 
-          <PaymentSummaryCards payments={summaryPayments} dark={dark} />
+          <PaymentSummaryCards summary={paymentSummary} dark={dark} />
 
           <PaymentFilters
             filters={filters}

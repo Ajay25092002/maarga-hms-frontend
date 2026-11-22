@@ -1,9 +1,9 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import FullPageLoader from "../Common/FullPageLoader";
 import PatientTable from "./PatientTable";
-import PatientDetailsModal from "./PatientDetailsModal";
 
 import {
   Search,
@@ -140,7 +140,6 @@ export default function PatientsList() {
   const [totalPatients, setTotalPatients] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
 
-  const [selectedPatient, setSelectedPatient] = useState(null);
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -202,7 +201,6 @@ export default function PatientsList() {
 
         const normalizedPatients = records.map((patient) => {
           const dateOfBirth = patient.date_of_birth ?? "";
-
           const registrationDate = patient.registered_at ?? "";
 
           return {
@@ -328,6 +326,21 @@ export default function PatientsList() {
 
   const subtleText = dark ? "text-slate-400" : "text-slate-500";
 
+  // Open the standalone Patient Details page.
+  const handleView = (patient) => {
+    const patientId = patient?.patient_id;
+
+    if (!patientId) {
+      setNotice("Unable to view patient: Patient ID is missing.");
+      return;
+    }
+
+    navigate(`/patients/${encodeURIComponent(patientId)}`, {
+      state: { patient },
+    });
+  };
+
+  // Existing edit navigation.
   const handleEdit = (patient) => {
     const patientId = patient?.patient_id;
 
@@ -507,21 +520,13 @@ export default function PatientsList() {
         patients={visiblePatients}
         dark={dark}
         loading={loading}
-        onViewPatient={setSelectedPatient}
+        onViewPatient={handleView}
         onEditPatient={handleEdit}
         emptyMessage={
           totalPatients === 0
             ? "No patients registered yet."
             : "No patients match your search or filters."
         }
-      />
-
-      {/* Patient details modal */}
-      <PatientDetailsModal
-        patient={selectedPatient}
-        dark={dark}
-        onClose={() => setSelectedPatient(null)}
-        onEditPatient={handleEdit}
       />
 
       {/* Empty state */}

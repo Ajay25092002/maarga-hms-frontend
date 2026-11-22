@@ -1,4 +1,3 @@
-
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "./Pages/Login";
@@ -6,10 +5,10 @@ import ForgotPassword from "./Pages/ForgotPassword";
 import Dashboard from "./Pages/Dashboard";
 import DashboardGate from "./Pages/DashboardGate";
 
-
 import PatientRegistration from "./Pages/PatientRegistration";
 import Patients from "./Pages/Patients";
 import EditPatient from "./Pages/EditPatient";
+import PatientDetails from "./Pages/PatientDetails";
 
 import OPBills from "./Pages/OPBills";
 import CreateOPBill from "./Pages/CreateOPBill";
@@ -45,9 +44,15 @@ import AccessDenied from "./Pages/AccessDenied";
 
 import PaymentRefunds from "./Pages/PaymentRefunds";
 import RecordPaymentRefund from "./Pages/RecordPaymentRefund";
+import RecordAdvanceRefund from "./Pages/RecordAdvanceRefund";
+import AdvanceRefunds from "./Pages/AdvanceRefunds";
+import AdvanceRefundDetails from "./Pages/AdvanceRefundDetails";
 import RefundDetails from "./Pages/RefundDetails";
 import Reports from "./Pages/Reports";
 import BillHistory from "./Pages/BillHistory";
+import Advances from "./Pages/Advances";
+import RecordAdvance from "./Pages/RecordAdvance";
+import AdvanceDetails from "./Pages/AdvanceDetails";
 
 export default function App() {
   return (
@@ -57,7 +62,6 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/403" element={<AccessDenied />} />
 
-      
       {/* Dashboard */}
       <Route
         path="/"
@@ -77,7 +81,6 @@ export default function App() {
         }
       />
 
-
       {/* Patient management */}
       <Route
         path="/patients"
@@ -89,11 +92,18 @@ export default function App() {
       />
 
       <Route
+        path="/patients/:patientId"
+        element={
+          <ProtectedRoute permission="patients.view">
+            <PatientDetails />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
         path="/patients/new"
         element={
-          <ProtectedRoute
-            permission="patients.create"
-          >
+          <ProtectedRoute permission="patients.create">
             <PatientRegistration />
           </ProtectedRoute>
         }
@@ -111,11 +121,19 @@ export default function App() {
       {/* Bill history and audit trail */}
       <Route
         path="/bill-history"
-        element={<ProtectedRoute permission="bills.history.view"><BillHistory /></ProtectedRoute>}
+        element={
+          <ProtectedRoute permission="bills.history.view">
+            <BillHistory />
+          </ProtectedRoute>
+        }
       />
       <Route
         path="/bill-history/:billId"
-        element={<ProtectedRoute permission="bills.history.view"><BillHistory /></ProtectedRoute>}
+        element={
+          <ProtectedRoute permission="bills.history.view">
+            <BillHistory />
+          </ProtectedRoute>
+        }
       />
 
       {/* OP Billing */}
@@ -246,6 +264,56 @@ export default function App() {
         }
       />
 
+      {/* Patient Advances */}
+      <Route
+        path="/advances"
+        element={
+          <ProtectedRoute permission="advances.view">
+            <Advances />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/advances/new"
+        element={
+          <ProtectedRoute permission="advances.create">
+            <RecordAdvance />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/advances/:advanceId"
+        element={
+          <ProtectedRoute permission="advances.view">
+            <AdvanceDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/advance-refunds"
+        element={
+          <ProtectedRoute permission="advances.refunds.view">
+            <AdvanceRefunds />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/advance-refunds/new"
+        element={
+          <ProtectedRoute permission="advances.refunds.create">
+            <RecordAdvanceRefund />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/advance-refunds/:transactionId"
+        element={
+          <ProtectedRoute permission="advances.refunds.view">
+            <AdvanceRefundDetails />
+          </ProtectedRoute>
+        }
+      />
+
       {/* Pricing Management */}
       <Route
         path="/settings/pricing"
@@ -272,6 +340,31 @@ export default function App() {
         element={
           <ProtectedRoute permission="refunds.view">
             <PaymentRefunds />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/advance-refunds"
+        element={
+          <ProtectedRoute permission="advances.refunds.view">
+            <AdvanceRefunds />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/advance-refunds/new"
+        element={
+          <ProtectedRoute permission="advances.refunds.create">
+            <RecordAdvanceRefund />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/advance-refunds/:transactionId"
+        element={
+          <ProtectedRoute permission="advances.refunds.view">
+            <AdvanceRefundDetails />
           </ProtectedRoute>
         }
       />

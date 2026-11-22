@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Search,
   RotateCcw,
@@ -22,6 +22,7 @@ import AppFooter from "../Components/Layout/AppFooter";
 import AppSidebar from "../Components/Layout/AppSidebar";
 import TopNavbar from "../Components/Layout/TopNavbar";
 import { useTheme } from "../Context/ThemeContext";
+import { useAuth } from "../Context/AuthContext";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8001"
@@ -137,7 +138,10 @@ function SummaryCard({ icon: Icon, label, value, last = false }) {
 
 export default function PaymentRefunds() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { theme } = useTheme();
+  const { user } = useAuth();
+  const canRefundAdvance = user?.permissions?.["advances.refunds.create"] === true;
   const dark = theme === "dark";
 
   const text = dark ? "text-slate-100" : "text-slate-800";
@@ -148,7 +152,7 @@ export default function PaymentRefunds() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState(null);
+  const [notice, setNotice] = useState(() => location.state?.advanceRefundNotice ? { type: "success", message: location.state.advanceRefundNotice } : null);
 
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [searchInput, setSearchInput] = useState("");
@@ -442,14 +446,12 @@ export default function PaymentRefunds() {
               </p>
 
               {/* Navigate to the separate refund-entry page */}
-              <button
-                type="button"
-                onClick={() => navigate("/payment-refunds/new")}
-                className="inline-flex h-[42px] items-center justify-center gap-2 rounded-md bg-[#3E439C] px-4 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#323781] focus:outline-none focus:ring-2 focus:ring-[#3E439C]/30"
-              >
-                <ReceiptText size={16} />
-                Record Refund
-              </button>
+              <div className="flex flex-wrap gap-2">
+
+                <button type="button" onClick={() => navigate("/payment-refunds/new")} className="inline-flex h-[42px] items-center justify-center gap-2 rounded-md bg-[#3E439C] px-4 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#323781] focus:outline-none focus:ring-2 focus:ring-[#3E439C]/30">
+                  <ReceiptText size={16} /> Record Refund
+                </button>
+              </div>
             </div>
 
             {notice && (

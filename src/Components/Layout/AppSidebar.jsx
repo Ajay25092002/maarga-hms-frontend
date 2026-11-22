@@ -9,6 +9,7 @@ import {
   ReceiptText,
   BedDouble,
   Wallet,
+  HandCoins,
   ShieldCheck,
   Menu,
   X,
@@ -154,6 +155,23 @@ const groups = [
         permission: "payments.view",
         isActive: (pathname) =>
           pathname === "/payments" || pathname.startsWith("/payments/"),
+      },
+      {
+        label: "Advances",
+        path: "/advances",
+        icon: HandCoins,
+        permission: "advances.view",
+        isActive: (pathname) =>
+          pathname === "/advances" ||
+          pathname === "/advances/new" ||
+          /^\/advances\/\d+\/?$/.test(pathname),
+      },
+      {
+        label: "Advance Refunds",
+        path: "/advance-refunds",
+        icon: RotateCcw,
+        permission: "advances.refunds.view",
+        isActive: (pathname) => pathname === "/advance-refunds" || pathname.startsWith("/advance-refunds/"),
       },
       {
         label: "Payment Refunds",

@@ -52,6 +52,7 @@ export default function ReceiptPreview({
     ],
   ];
 
+
   return (
     <div className="space-y-5">
       {/* Page heading and actions */}
@@ -233,7 +234,9 @@ export default function ReceiptPreview({
             className={`flex flex-wrap items-center justify-between gap-4 border-t pt-4 ${border}`}
           >
             <div>
-              <p className={`text-sm ${muted}`}>Amount Received</p>
+              <p className={`text-sm ${muted}`}>
+                Amount Received
+              </p>
               <p className="mt-1 text-2xl font-bold text-[#3E439C] dark:text-[#B9B7FF]">
                 {formatCurrency(payment.amount)}
               </p>
@@ -253,10 +256,7 @@ export default function ReceiptPreview({
             </div>
           </div>
 
-          <p className={`mt-3 text-xs ${muted}`}>
-            This receipt reflects the payment record currently stored by
-            the billing system.
-          </p>
+
         </section>
 
         {/* Notes */}

@@ -4,6 +4,7 @@ import PatientsList from "../Components/Patients/PatientsList";
 import AppFooter from "../Components/Layout/AppFooter";
 
 
+
 export default function Patients() {
   return (
     <div className="min-h-screen min-w-0 bg-[#F6F6FC] text-slate-800 dark:bg-[#11121F] dark:text-slate-100">

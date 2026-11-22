@@ -53,6 +53,19 @@ const GROUPS = [
     keys: ["refunds.view", "refunds.create"],
   },
   {
+    title: "Patient Advances",
+    keys: [
+      "advances.view",
+      "advances.create",
+      "advances.apply",
+      "advances.reports.view",
+    ],
+  },
+  {
+    title: "Advance Refunds",
+    keys: ["advances.refunds.view", "advances.refunds.create"],
+  },
+  {
     title: "Reports",
     keys: ["reports.view", "reports.download"],
   },

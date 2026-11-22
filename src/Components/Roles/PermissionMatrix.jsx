@@ -9,6 +9,8 @@ const GROUPS = [
   { title: "Nurse", prefix: "nurse." },
   { title: "Payments & Receipts", prefix: "payments." },
   { title: "Payment Refunds", prefix: "refunds." },
+  { title: "Patient Advances", prefix: "advances." },
+  { title: "Advance Refunds", prefix: "advances.refunds." },
   { title: "Reports", prefix: "reports." },
   { title: "Users", prefix: "users." },
   { title: "Roles", prefix: "roles." },
@@ -43,7 +45,16 @@ export default function PermissionMatrix({
 
   const groups = GROUPS.map((group) => ({
     ...group,
-    permissions: keys.filter((key) => key.startsWith(group.prefix)),
+    permissions:
+      group.title === "Patient Advances"
+        ? keys.filter(
+            (key) =>
+              key.startsWith("advances.") &&
+              !key.startsWith("advances.refunds."),
+          )
+        : group.title === "Advance Refunds"
+          ? keys.filter((key) => key.startsWith("advances.refunds."))
+          : keys.filter((key) => key.startsWith(group.prefix)),
   })).filter((group) => group.permissions.length);
 
   const groupedKeys = new Set(groups.flatMap((group) => group.permissions));

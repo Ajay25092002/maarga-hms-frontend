@@ -1235,10 +1235,12 @@ export default function IPBillDetails() {
 
                     <span className={`text-sm font-semibold ${text}`}>
                       {currency(
-                        Math.max(
-                          0,
-
-                          Math.max(0, totalPayments - totalRefunds) - total,
+                        Number(
+                          bill?.deposit_balance ??
+                            Math.max(
+                              0,
+                              Math.max(0, totalPayments - totalRefunds) - total,
+                            ),
                         ),
                       )}
                     </span>

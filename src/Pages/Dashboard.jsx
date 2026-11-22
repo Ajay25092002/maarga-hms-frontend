@@ -48,6 +48,7 @@ const EMPTY_DATA = {
     },
   },
   recent_bills: [],
+  advance_summary: null,
   generated_at: null,
 };
 
@@ -294,6 +295,7 @@ export default function Dashboard() {
         recent_bills: Array.isArray(result.recent_bills)
           ? result.recent_bills
           : [],
+        advance_summary: result.advance_summary || null,
         generated_at: result.generated_at || null,
       });
     } catch (err) {
@@ -461,7 +463,7 @@ export default function Dashboard() {
                   <MetricCard
                     title="Payments Received Today"
                     value={currency(summary.total_payments_today ?? summary.collection_today)}
-                    subtitle="Before refunds"
+                    subtitle="Bill payments and new advance receipts"
                     icon="₹"
                     accent="#16A34A"
                     dark={dark}
@@ -469,7 +471,7 @@ export default function Dashboard() {
                   <MetricCard
                     title="Refunds Issued Today"
                     value={currency(summary.refunds_today)}
-                    subtitle="Returned to patients"
+                    subtitle="Bill, advance and IP deposit refunds"
                     icon="↩"
                     accent="#DC2626"
                     dark={dark}
@@ -490,6 +492,33 @@ export default function Dashboard() {
                     dark={dark}
                   />
                 </div>
+
+                {dashboard.advance_summary && (
+                  <section className="space-y-3">
+                    <div>
+                      <h2 className={`text-sm font-semibold ${pageText}`}>Patient Advance Overview</h2>
+                      <p className={`mt-1 text-xs ${mutedText}`}>Today's advance collections and refunds.</p>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <MetricCard
+                        title="Advance Collected Today"
+                        value={currency(dashboard.advance_summary.collected_today)}
+                        subtitle="New advance money received today"
+                        icon="₹"
+                        accent="#0891B2"
+                        dark={dark}
+                      />
+                      <MetricCard
+                        title="Advance Refunded Today"
+                        value={currency(dashboard.advance_summary.advance_refunded_today)}
+                        subtitle="General advance returned to patients today"
+                        icon="↩"
+                        accent="#DC2626"
+                        dark={dark}
+                      />
+                    </div>
+                  </section>
+                )}
 
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
                   <Panel

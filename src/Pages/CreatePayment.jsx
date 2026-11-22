@@ -4,8 +4,10 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import AppSidebar from "../Components/Layout/AppSidebar";
 import TopNavbar from "../Components/Layout/TopNavbar";
 import { useTheme } from "../Context/ThemeContext";
+import { useAuth } from "../Context/AuthContext";
 import PaymentForm from "../Components/Payments/PaymentForm";
 import { paymentService } from "../Services/paymentService";
+import { advanceService } from "../Services/advanceService";
 import AppFooter from "../Components/Layout/AppFooter";
 import {
   getBillBalance,
@@ -17,6 +19,8 @@ export default function CreatePayment() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { theme } = useTheme();
+  const { user } = useAuth();
+  const canApplyAdvance = user?.permissions?.["advances.apply"] === true;
   const dark = theme === "dark";
   const [bills, setBills] = useState([]);
   const [billsLoading, setBillsLoading] = useState(true);
@@ -25,6 +29,8 @@ export default function CreatePayment() {
   const [selectedBill, setSelectedBill] = useState(null);
   const [amount, setAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("");
+  const [advanceBalance, setAdvanceBalance] = useState(null);
+  const [advanceBalanceLoading, setAdvanceBalanceLoading] = useState(false);
   const [referenceNumber, setReferenceNumber] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -94,6 +100,34 @@ export default function CreatePayment() {
     };
   }, [searchParams]);
 
+  useEffect(() => {
+    if (!canApplyAdvance || !selectedBill) {
+      setAdvanceBalance(null);
+      return;
+    }
+    const patientDbId = selectedBill.patient_db_id;
+    if (!patientDbId) {
+      setAdvanceBalance(null);
+      return;
+    }
+    let active = true;
+    setAdvanceBalanceLoading(true);
+    advanceService.patientBalance(patientDbId)
+      .then((result) => {
+        if (active) setAdvanceBalance(result);
+      })
+      .catch((err) => {
+        if (active) {
+          setAdvanceBalance(null);
+          setError(err.message || "Unable to load patient advance balance.");
+        }
+      })
+      .finally(() => {
+        if (active) setAdvanceBalanceLoading(false);
+      });
+    return () => { active = false; };
+  }, [selectedBill, canApplyAdvance]);
+
   const selectBill = async (bill) => {
     setError("");
     try {
@@ -142,6 +176,13 @@ export default function CreatePayment() {
       return;
     }
 
+    if (paymentMethod === "Advance") {
+      const available = Number(advanceBalance?.general_advance_balance || 0);
+      if (advanceBalanceLoading || numericAmount > available + 0.000001) {
+        setError(`Available patient advance is ${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(available)}.`);
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       const payment = await paymentService.createPayment(selectedBill.id, {
@@ -220,6 +261,9 @@ export default function CreatePayment() {
             onAmountChange={setAmount}
             paymentMethod={paymentMethod}
             onPaymentMethodChange={setPaymentMethod}
+            advanceBalance={advanceBalance}
+            advanceBalanceLoading={advanceBalanceLoading}
+            canApplyAdvance={canApplyAdvance}
             referenceNumber={referenceNumber}
             onReferenceNumberChange={setReferenceNumber}
             notes={notes}

@@ -1,103 +1,124 @@
 
 import {
-  Banknote,
-  CalendarDays,
-  ReceiptText,
   Wallet,
+  Banknote,
+  ReceiptText,
+  ArrowLeftRight,
+  CalendarDays,
 } from "lucide-react";
+
 import { formatCurrency } from "./paymentUtils";
 
-const cards = [
+const paymentMetrics = [
   {
-    key: "total",
-    label: "Total Payments Received",
+    key: "total_bill_payments",
+    label: "Total Bill Payments",
     icon: Wallet,
-    tone: "bg-[#F1F0FF] text-[#3E439C]",
+    type: "currency",
   },
   {
-    key: "cash",
+    key: "cash_collections",
     label: "Cash Collections",
     icon: Banknote,
-    tone: "bg-emerald-50 text-emerald-700",
+    type: "currency",
   },
   {
-    key: "nonCash",
+    key: "non_cash_collections",
     label: "Non-Cash Collections",
     icon: ReceiptText,
-    tone: "bg-sky-50 text-sky-700",
+    type: "currency",
   },
   {
-    key: "count",
+    key: "advance_applied",
+    label: "Advance Applied to Bills",
+    icon: ArrowLeftRight,
+    type: "currency",
+  },
+  {
+    key: "transaction_count",
     label: "Total Transactions",
     icon: CalendarDays,
-    tone: "bg-amber-50 text-amber-700",
+    type: "count",
   },
 ];
 
 export default function PaymentSummaryCards({
-  payments = [],
+  summary = {},
   dark = false,
 }) {
-  const totals = payments.reduce(
-    (acc, payment) => {
-      const amount = Number(payment.amount) || 0;
-
-      acc.total += amount;
-
-      if (
-        String(payment.payment_method || "").toLowerCase() === "cash"
-      ) {
-        acc.cash += amount;
-      } else {
-        acc.nonCash += amount;
-      }
-
-      return acc;
-    },
-    { total: 0, cash: 0, nonCash: 0 }
-  );
-
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map(({ key, label, icon: Icon, tone }) => (
-        <section
-          key={key}
-          className={`min-w-0 border p-3 ${
-            dark
-              ? "border-slate-700 bg-[#191A2B]"
-              : "border-slate-200 bg-white/70"
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <span
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tone}`}
+    <div
+      className={`overflow-hidden rounded-xl border ${
+        dark
+          ? "border-[#34364F] bg-[#191A2A]"
+          : "border-[#DFE2F1] bg-white"
+      }`}
+    >
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+        {paymentMetrics.map((metric, index) => {
+          const Icon = metric.icon;
+
+          const value =
+            metric.type === "count"
+              ? Number(summary[metric.key] || 0).toLocaleString("en-IN")
+              : formatCurrency(summary[metric.key] || 0);
+
+          return (
+            <div
+              key={metric.key}
+              className={`
+                flex min-w-0 items-center gap-3
+                px-4 py-3
+                min-h-[76px]
+                border-b
+                ${dark ? "border-[#34364F]" : "border-[#DFE2F1]"}
+
+                sm:odd:border-r
+                sm:even:border-r-0
+
+                lg:border-r
+                lg:[&:nth-child(3n)]:border-r-0
+                lg:[&:nth-child(n+4)]:border-b-0
+
+                2xl:border-r
+                2xl:[&:nth-child(3n)]:border-r
+                2xl:[&:nth-child(5n)]:border-r-0
+                2xl:border-b-0
+              `}
             >
-              <Icon size={17} strokeWidth={1.8} />
-            </span>
-
-            <div className="min-w-0">
-              <p
-                className={`truncate text-xs font-medium ${
-                  dark ? "text-slate-400" : "text-slate-500"
+              {/* Icon */}
+              <div
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                  dark
+                    ? "bg-[#292B48] text-[#A5A7F5]"
+                    : "bg-[#F0EFFF] text-[#4548A8]"
                 }`}
               >
-                {label}
-              </p>
+                <Icon size={18} strokeWidth={1.8} />
+              </div>
 
-              <p
-                className={`mt-1 text-sm font-semibold ${
-                  dark ? "text-slate-100" : "text-slate-900"
-                }`}
-              >
-                {key === "count"
-                  ? payments.length
-                  : formatCurrency(totals[key])}
-              </p>
+              {/* KPI label and value */}
+              <div className="min-w-0">
+                <p
+                  className={`text-[13px] leading-5 ${
+                    dark ? "text-slate-400" : "text-[#64748B]"
+                  }`}
+                >
+                  {metric.label}
+                </p>
 
+                <p
+                  className={`mt-0.5 text-[15px] font-semibold leading-5 tabular-nums ${
+                    dark ? "text-slate-100" : "text-[#111827]"
+                  }`}
+                >
+                  {value}
+                </p>
+              </div>
             </div>
-          </div>
-        </section>
-      ))}
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -8,12 +8,15 @@ import {
   Users,
   IndianRupee,
   ClipboardList,
+  Wallet,
 } from "lucide-react";
 import AppSidebar from "../Components/Layout/AppSidebar";
 import TopNavbar from "../Components/Layout/TopNavbar";
 import ReportFilters from "../Components/Reports/ReportFilters";
 import ReportTable from "../Components/Reports/ReportTable";
 import { useAuth } from "../Context/AuthContext";
+import { useTheme } from "../Context/ThemeContext";
+import AdvanceReportTable from "../Components/Reports/AdvanceReportTable";
 import AppFooter from "../Components/Layout/AppFooter";
 
 const API_BASE = (
@@ -86,6 +89,10 @@ const REPORTS = [
     description: "Revenue based on bill-item service dates",
     icon: IndianRupee,
   },
+  { key: "advance-collections", label: "Advance Collections", description: "Patient advance receipts and collection methods", icon: Wallet, advanceType: "collections" },
+  { key: "advance-utilization", label: "Advance Utilization", description: "Advance usage against bills and IP deposits", icon: ClipboardList, advanceType: "utilization" },
+  { key: "advance-balances", label: "Advance Balances", description: "Patient-wise general advance and IP deposit balances", icon: IndianRupee, advanceType: "balances" },
+  { key: "advance-refunds", label: "Advance Refunds", description: "Refunds from general advance and IP deposits", icon: RefreshCw, advanceType: "refunds" },
 ];
 const BASE_FILTERS = {
   date_from: "",
@@ -157,7 +164,10 @@ function queryString(filters, extra = {}) {
 }
 export default function Reports() {
   const { user } = useAuth();
+  const { theme } = useTheme();
+  const dark = theme === "dark";
   const canDownload = user?.permissions?.["reports.download"] === true;
+  const canViewAdvanceReports = user?.permissions?.["advances.reports.view"] === true;
   const [activeReport, setActiveReport] = useState("patient-registration");
   const [filters, setFilters] = useState(createDefaultFilters);
   const [appliedFilters, setAppliedFilters] = useState(createDefaultFilters);
@@ -169,6 +179,7 @@ export default function Reports() {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
+  const visibleReports = useMemo(() => REPORTS.filter((report) => !report.advanceType || canViewAdvanceReports), [canViewAdvanceReports]);
 
   const loadReport = useCallback(
     async (
@@ -187,12 +198,11 @@ export default function Reports() {
           page: currentPage,
           page_size: pageSize,
         });
-        const data = await readResponse(
-          await fetch(`${API_BASE}/api/reports/${report}?${query}`, {
-            credentials: "include",
-            headers: { Accept: "application/json" },
-          }),
-        );
+        const reportConfig = REPORTS.find((item) => item.key === report);
+        const endpoint = reportConfig?.advanceType
+          ? `${API_BASE}/api/advances/reports?${queryString({ date_from: currentFilters.date_from, date_to: currentFilters.date_to, search: currentFilters.search, report_type: reportConfig.advanceType, page: currentPage, page_size: pageSize })}`
+          : `${API_BASE}/api/reports/${report}?${query}`;
+        const data = await readResponse(await fetch(endpoint, { credentials: "include", headers: { Accept: "application/json" } }));
         setItems(Array.isArray(data.items) ? data.items : []);
         setTotal(Number(data.total || 0));
         setReportTotals(data.totals || {});
@@ -314,6 +324,24 @@ export default function Reports() {
     setDownloading(true);
     setError("");
     try {
+      const reportConfig = REPORTS.find((item) => item.key === activeReport);
+      if (reportConfig?.advanceType) {
+        const exportParams = { date_from: appliedFilters.date_from, date_to: appliedFilters.date_to, search: appliedFilters.search, report_type: reportConfig.advanceType, page: 1, page_size: 100 };
+        const firstPage = await readResponse(await fetch(`${API_BASE}/api/advances/reports?${queryString(exportParams)}`, { credentials: "include", headers: { Accept: "application/json" } }));
+        const rows = [...(firstPage.items || [])];
+        const totalPages = Number(firstPage.total_pages || 1);
+        for (let exportPage = 2; exportPage <= totalPages; exportPage += 1) {
+          const pageData = await readResponse(await fetch(`${API_BASE}/api/advances/reports?${queryString({ ...exportParams, page: exportPage })}`, { credentials: "include", headers: { Accept: "application/json" } }));
+          rows.push(...(pageData.items || []));
+        }
+        const headers = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+        const csvCell = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+        const csv = [headers.map(csvCell).join(","), ...rows.map((row) => headers.map((key) => csvCell(row[key])).join(","))].join("\r\n");
+        const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob); const anchor = document.createElement("a");
+        anchor.href = url; anchor.download = `${activeReport}-report.csv`; document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+        return;
+      }
       const exportFilters =
         activeReport === "accrued-revenue"
           ? { ...appliedFilters, date_from: "", date_to: "" }
@@ -360,8 +388,8 @@ export default function Reports() {
   }
 
   const selected = useMemo(
-    () => REPORTS.find((report) => report.key === activeReport) || REPORTS[0],
-    [activeReport],
+    () => visibleReports.find((report) => report.key === activeReport) || visibleReports[0],
+    [activeReport, visibleReports],
   );
   const start = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const end = Math.min(page * pageSize, total);
@@ -403,7 +431,7 @@ export default function Reports() {
           </section>
 
           <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            {REPORTS.map(({ key, label, description, icon: Icon }) => (
+            {visibleReports.map(({ key, label, description, icon: Icon }) => (
               <button
                 key={key}
                 onClick={() => chooseReport(key)}
@@ -450,16 +478,21 @@ export default function Reports() {
             loading={loading}
           />
           {activeReport === "accrued-revenue" && (
-            <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
               {[
-                { label: "Monthly Total Amount", value: reportTotals.Amount },
+                { label: "Total Monthly Amount", value: reportTotals.Amount },
+                { label: "Total Discount", value: reportTotals.Discount },
                 {
-                  label: "Monthly Total Discount",
-                  value: reportTotals.Discount,
+                  label: "Accrued Revenue (Excl. GST)",
+                  value: reportTotals["Accrued Revenue (Excl. GST)"],
                 },
                 {
-                  label: "Monthly Total Net Amount",
-                  value: reportTotals["Net Amount"],
+                  label: "GST on Accrued Revenue",
+                  value: reportTotals["GST on Accrued Revenue"],
+                },
+                {
+                  label: "Accrued Value (Incl. GST)",
+                  value: reportTotals["Accrued Value (Incl. GST)"],
                 },
               ].map((card) => (
                 <div
@@ -495,15 +528,23 @@ export default function Reports() {
               {error}
             </div>
           )}
-          <ReportTable
-            reportType={activeReport}
-            items={items}
-            total={total}
-            page={page}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            loading={loading}
-          />
+          {REPORTS.find((report) => report.key === activeReport)?.advanceType ? (
+            <>
+              <AdvanceReportTable items={items} loading={loading} dark={dark} />
+              <div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+                <p className={dark ? "text-slate-400" : "text-slate-500"}>
+                  Showing {start}–{end} of {total} records
+                </p>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1 || loading} className="h-9 rounded-lg border border-slate-200 bg-white px-3 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900">Previous</button>
+                  <span className={dark ? "text-slate-400" : "text-slate-500"}>Page {page} of {Math.max(1, Math.ceil(total / pageSize))}</span>
+                  <button type="button" onClick={() => setPage((value) => value + 1)} disabled={page >= Math.ceil(total / pageSize) || loading} className="h-9 rounded-lg border border-slate-200 bg-white px-3 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900">Next</button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <ReportTable reportType={activeReport} items={items} total={total} page={page} pageSize={pageSize} onPageChange={setPage} loading={loading} />
+          )}
 
           <AppFooter />
         </main>
