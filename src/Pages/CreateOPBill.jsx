@@ -124,7 +124,7 @@ export default function CreateOPBill() {
 
   const [patients, setPatients] = useState([]);
 
-  const [patientsLoading, setPatientsLoading] = useState(true);
+  const [patientsLoading, setPatientsLoading] = useState(false);
 
   const [patientsError, setPatientsError] = useState("");
 
@@ -133,6 +133,8 @@ export default function CreateOPBill() {
   const [selectedPatient, setSelectedPatient] = useState(null);
 
   const [showPatientResults, setShowPatientResults] = useState(false);
+
+  const [patientSearchRetry, setPatientSearchRetry] = useState(0);
 
   const [doctors, setDoctors] = useState([]);
   const [services, setServices] = useState([]);
@@ -184,22 +186,38 @@ export default function CreateOPBill() {
     dark ? "text-slate-300" : "text-slate-600"
   }`;
 
-  const loadPatients = useCallback(
-    async (signal) => {
-      setPatientsLoading(true);
+  // Search patients through the existing backend Patient List API.
+  // Debouncing avoids sending a request for every keystroke, while AbortController
+  // prevents older searches from overwriting newer results.
+  useEffect(() => {
+    const query = patientQuery.trim();
 
+    if (selectedPatient || query.length < 2) {
+      setPatients([]);
+      setPatientsError("");
+      setPatientsLoading(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+
+    const timeoutId = setTimeout(async () => {
+      setPatientsLoading(true);
       setPatientsError("");
 
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/api/patients?page=1&page_size=100`,
+        const params = new URLSearchParams({
+          search: query,
+          page: "1",
+          page_size: "10",
+        });
 
+        const response = await fetch(
+          `${API_BASE_URL}/api/patients?${params.toString()}`,
           {
             credentials: "include",
-
             headers: { Accept: "application/json" },
-
-            signal,
+            signal: controller.signal,
           },
         );
 
@@ -207,50 +225,37 @@ export default function CreateOPBill() {
 
         if (!response.ok) {
           throw new Error(
-            data?.detail || "Unable to load registered patients.",
+            data?.detail || `Unable to search patients (${response.status}).`,
           );
         }
 
-        const records = Array.isArray(data) ? data : data?.items;
-
-        if (!Array.isArray(records)) {
-          throw new Error("Unexpected response from the patients API.");
-        }
-
+        const records = unwrapList(data);
         setPatients(records);
       } catch (error) {
         if (error.name === "AbortError") return;
 
-        const message = error.message || "Unable to load patients.";
-
+        const message = error.message || "Unable to search patients.";
+        setPatients([]);
         setPatientsError(message);
 
         showToast({
           type: "error",
-
-          title: "Unable to load patients",
-
+          title: "Patient search failed",
           message,
-
           duration: 6000,
         });
       } finally {
-        if (!signal?.aborted) {
+        if (!controller.signal.aborted) {
           setPatientsLoading(false);
         }
       }
-    },
+    }, 300);
 
-    [showToast],
-  );
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    loadPatients(controller.signal);
-
-    return () => controller.abort();
-  }, [loadPatients]);
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [patientQuery, selectedPatient, patientSearchRetry, showToast]);
 
   const loadMasters = useCallback(async (signal) => {
     setMastersLoading(true);
@@ -333,12 +338,6 @@ export default function CreateOPBill() {
 
     return results;
   }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    loadMasters(controller.signal);
-    return () => controller.abort();
-  }, [loadMasters]);
 
   const resolveServicePrice = async (itemId, serviceId, selectedDoctorId) => {
     if (!serviceId) {
@@ -447,35 +446,6 @@ export default function CreateOPBill() {
       );
     }
   };
-
-  const filteredPatients = useMemo(() => {
-    const query = patientQuery.trim().toLowerCase();
-
-    if (!query) return patients.slice(0, 8);
-
-    return patients
-
-      .filter((patient) => {
-        const searchable = [
-          patientName(patient),
-
-          patient.patient_id,
-
-          patient.registration_number,
-
-          patient.mobile,
-        ];
-
-        return searchable.some((value) =>
-          String(value ?? "")
-            .toLowerCase()
-
-            .includes(query),
-        );
-      })
-
-      .slice(0, 8);
-  }, [patients, patientQuery]);
 
   const calculations = useMemo(() => {
     let subtotal = 0;
@@ -925,7 +895,12 @@ export default function CreateOPBill() {
                           setShowPatientResults(true);
                         }}
                         onFocus={() => setShowPatientResults(true)}
-                        placeholder="Name, patient ID or mobile"
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") {
+                            setShowPatientResults(false);
+                          }
+                        }}
+                        placeholder="Type name, patient ID or mobile (min. 2 characters)"
                         className={`${inputClass} pl-9 pr-9`}
                         autoComplete="off"
                       />
@@ -956,18 +931,22 @@ export default function CreateOPBill() {
 
                             <button
                               type="button"
-                              onClick={() => loadPatients()}
+                              onClick={() => setPatientSearchRetry((current) => current + 1)}
                               className="mt-2 font-semibold underline"
                             >
                               Retry
                             </button>
                           </div>
-                        ) : filteredPatients.length === 0 ? (
+                        ) : patientQuery.trim().length < 2 ? (
+                          <p className={`p-3 text-sm ${muted}`}>
+                            Type at least 2 characters to search by patient name, ID or mobile.
+                          </p>
+                        ) : patients.length === 0 ? (
                           <p className={`p-3 text-sm ${muted}`}>
                             No matching patients found.
                           </p>
                         ) : (
-                          filteredPatients.map((patient) => (
+                          patients.map((patient) => (
                             <button
                               key={patient.patient_id}
                               type="button"

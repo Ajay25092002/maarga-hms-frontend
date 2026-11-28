@@ -11,7 +11,6 @@ import {
   Search,
   Trash2,
   UserRound,
-  BedDouble,
   RefreshCw,
 } from "lucide-react";
 
@@ -235,7 +234,7 @@ export default function CreateIPBill() {
 
   const [patients, setPatients] = useState([]);
 
-  const [patientsLoading, setPatientsLoading] = useState(true);
+  const [patientsLoading, setPatientsLoading] = useState(false);
 
   const [patientsError, setPatientsError] = useState("");
 
@@ -244,6 +243,8 @@ export default function CreateIPBill() {
   const [selectedPatient, setSelectedPatient] = useState(null);
 
   const [showPatientResults, setShowPatientResults] = useState(false);
+
+  const [patientSearchRetry, setPatientSearchRetry] = useState(0);
 
   const [doctors, setDoctors] = useState([]);
 
@@ -373,42 +374,6 @@ export default function CreateIPBill() {
     [],
   );
 
-  const loadPatients = useCallback(
-    async (signal) => {
-      setPatientsLoading(true);
-
-      setPatientsError("");
-
-      try {
-        const data = await apiRequest("/api/patients?page=1&page_size=100", {
-          signal,
-        });
-
-        const records = unwrapList(data);
-
-        setPatients(records);
-      } catch (error) {
-        if (error.name === "AbortError") return;
-
-        setPatientsError(error.message || "Unable to load patients.");
-
-        showToast({
-          type: "error",
-
-          title: "Unable to load patients",
-
-          message: error.message || "Please try again.",
-
-          duration: 6000,
-        });
-      } finally {
-        if (!signal?.aborted) setPatientsLoading(false);
-      }
-    },
-
-    [showToast],
-  );
-
   const loadMasters = useCallback(async (signal) => {
     setMastersLoading(true);
 
@@ -448,31 +413,50 @@ export default function CreateIPBill() {
 
   useEffect(() => {
     const controller = new AbortController();
-
-    loadPatients(controller.signal);
-
     loadMasters(controller.signal);
-
     return () => controller.abort();
-  }, [loadPatients, loadMasters]);
+  }, [loadMasters]);
 
-  const filteredPatients = useMemo(() => {
-    const query = patientQuery.trim().toLowerCase();
+  // Search patients on the server instead of filtering a limited local page.
+  useEffect(() => {
+    const query = patientQuery.trim();
 
-    const records = !query
-      ? patients.slice(0, 8)
-      : patients.filter((patient) =>
-          [patientName(patient), patient.patient_id, patient.mobile].some(
-            (value) =>
-              String(value ?? "")
-                .toLowerCase()
+    if (!showPatientResults || query.length < 2) {
+      setPatients([]);
+      setPatientsLoading(false);
+      setPatientsError("");
+      return undefined;
+    }
 
-                .includes(query),
-          ),
-        );
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(async () => {
+      setPatientsLoading(true);
+      setPatientsError("");
 
-    return records.slice(0, 8);
-  }, [patients, patientQuery]);
+      try {
+        const params = new URLSearchParams({
+          search: query,
+          page: "1",
+          page_size: "10",
+        });
+        const data = await apiRequest(`/api/patients?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        setPatients(unwrapList(data));
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        setPatients([]);
+        setPatientsError(error.message || "Unable to search patients.");
+      } finally {
+        if (!controller.signal.aborted) setPatientsLoading(false);
+      }
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [patientQuery, showPatientResults, patientSearchRetry]);
 
   const updateCategory = (categoryId, updates) => {
     setCategories((current) =>
@@ -1513,18 +1497,20 @@ export default function CreateIPBill() {
 
                               <button
                                 type="button"
-                                onClick={() => loadPatients()}
+                                onClick={() => setPatientSearchRetry((value) => value + 1)}
                                 className="mt-2 font-semibold underline"
                               >
                                 Retry
                               </button>
                             </div>
-                          ) : filteredPatients.length === 0 ? (
+                          ) : patientQuery.trim().length < 2 || patients.length === 0 ? (
                             <p className={`p-3 text-sm ${muted}`}>
-                              No matching patients found.
+                              {patientQuery.trim().length < 2
+                                ? "Type at least 2 characters to search patients."
+                                : "No matching patients found."}
                             </p>
                           ) : (
-                            filteredPatients.map((patient) => (
+                            patients.map((patient) => (
                               <button
                                 key={patient.patient_id}
                                 type="button"
