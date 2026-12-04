@@ -130,18 +130,30 @@ const money = (v) =>
 
 // GST is calculated per billed day. The room-rent rate represents one day's rent.
 const calculateRoomRentGST = (item) => {
-  // Existing database rows keep their saved GST exactly as stored.
-  // Only newly added rows (without item_id) use the automatic GST rule.
-  if (item?.item_id != null) {
+  // Preserve historical GST unless the user explicitly reselects/edits the
+  // service row. Reselected rows use the currently selected room type.
+  if (item?.item_id != null && !item?.recalculate_gst) {
     return Math.max(0, Number(item.gst_amount) || 0);
   }
 
-  const serviceName = String(item?.service_name || "").trim().toUpperCase();
-  const groupName = String(item?.group_name || "").trim().toUpperCase();
+  const serviceName = String(item?.service_name || "")
+    .trim()
+    .toUpperCase();
+  const groupName = String(item?.group_name || "")
+    .trim()
+    .toUpperCase();
   const rate = Math.max(0, Number(item?.rate) || 0);
   const quantity = Math.max(0, Number(item?.quantity) || 0);
 
   if (serviceName !== "ROOM RENT" || groupName !== "ACCOMMODATION CHARGES") {
+    return 0;
+  }
+
+  if (
+    String(item?.room_type_name || "")
+      .trim()
+      .toUpperCase() === "PICU"
+  ) {
     return 0;
   }
 
@@ -366,6 +378,8 @@ function BillEditScreen({ expectedType }) {
 
             gst_amount: String(x.gst_amount ?? 0),
 
+            recalculate_gst: false,
+
             rate: Number(x.rate) || 0,
 
             group_name: x.service_group_name || "",
@@ -451,6 +465,8 @@ function BillEditScreen({ expectedType }) {
 
         gst_amount: "0",
 
+        recalculate_gst: false,
+
         rate: 0,
 
         group_name: "",
@@ -475,6 +491,8 @@ function BillEditScreen({ expectedType }) {
         rate: 0,
 
         group_name: "",
+
+        recalculate_gst: false,
 
         priceLoading: false,
 
@@ -502,6 +520,10 @@ function BillEditScreen({ expectedType }) {
           ?.name ||
         bill?.room_type_name ||
         "",
+
+      // A service re-selection is an explicit edit: calculate GST again
+      // against the current room type, even if this row existed previously.
+      recalculate_gst: true,
 
       bed_number: bill?.bed_number || "",
 
@@ -664,6 +686,8 @@ function BillEditScreen({ expectedType }) {
 
           gst_amount: calculateRoomRentGST(i),
 
+          recalculate_gst: Boolean(i.recalculate_gst),
+
           special_note: i.special_note?.trim() || null,
         })),
       };
@@ -702,72 +726,72 @@ function BillEditScreen({ expectedType }) {
 
   return (
     <div className={`min-h-screen ${dark ? "bg-[#10111c]" : "bg-[#F6F6FC]"}`}>
-            <AppSidebar />     {" "}
+            <AppSidebar />     
       <div className="min-h-screen min-w-0 lg:ml-[260px]">
-                <TopNavbar />       {" "}
+                <TopNavbar />       
         <main className="min-w-0 w-full px-4 py-5 sm:px-5 lg:px-6">
-                   {" "}
+                   
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                       {" "}
+                       
             <div>
-                           {" "}
+                           
               <p className={`text-xs ${muted}`}>
-                                Hospital Management / Billing / {expectedType}{" "}
-                Bills / Edit              {" "}
+                                Hospital Management / Billing / {expectedType}
+                Bills / Edit              
               </p>
-                           {" "}
+                           
               <h1 className={`mt-1 text-xl font-semibold ${text}`}>
-                                Edit {expectedType} Bill{" "}
-                {bill?.bill_number || ""}             {" "}
+                                Edit {expectedType} Bill
+                {bill?.bill_number || ""}             
               </h1>
-                           {" "}
+                           
               <p className={`mt-1 text-sm ${muted}`}>
                                 Add or remove services and set a date for each
-                service item.              {" "}
+                service item.              
               </p>
-                         {" "}
+                         
             </div>
-                       {" "}
+                       
             <button
               onClick={() => navigate(-1)}
               className={`inline-flex h-10 items-center gap-2 rounded-md border px-3 text-sm ${border} ${text}`}
             >
-                            <ArrowLeft size={16} /> Back            {" "}
+                            <ArrowLeft size={16} /> Back            
             </button>
-                     {" "}
+                     
           </div>
-                   {" "}
+                   
           {loading ? (
             <div
               className={`rounded-lg border p-6 ${border} ${panel} ${muted}`}
             >
-                            Loading bill details…            {" "}
+                            Loading bill details…            
             </div>
           ) : error ? (
             <div
               className={`rounded-lg border border-red-200 p-5 text-sm text-red-600 ${panel}`}
             >
-                            {error}           {" "}
+                            {error}           
             </div>
           ) : (
             bill && (
               <form onSubmit={save} className="space-y-5">
-                                               {" "}
+                                               
                 {/* Patient & Admission Details — editability controlled by DISABLED_IP_EDIT_FIELDS */}
-                               {" "}
+                               
                 <section className={`border-b pb-6 ${border}`}>
-                                   {" "}
+                                   
                   <div className="mb-4 flex items-center gap-2">
-                                       {" "}
+                                       
                     <UserRound size={17} className="text-[#3E439C]" />         
-                             {" "}
+                             
                     <h2 className={`text-sm font-semibold ${text}`}>
                                             Patient & Admission Details        
-                                 {" "}
+                                 
                     </h2>
-                                     {" "}
+                                     
                   </div>
-                                   {" "}
+                                   
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <div>
                       <SponsorSelect
@@ -782,16 +806,16 @@ function BillEditScreen({ expectedType }) {
                         dark={dark}
                       />
                     </div>
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <label
                         className={`mb-2 block text-sm font-medium ${text}`}
                       >
                                                 Search Patient *                
-                             {" "}
+                             
                       </label>
-                                           {" "}
+                                           
                       <input
                         type="text"
                         value={bill.patient_name || ""}
@@ -801,18 +825,18 @@ function BillEditScreen({ expectedType }) {
                         )}
                         className={`${input} disabled:cursor-not-allowed disabled:opacity-75`}
                       />
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <label
                         className={`mb-2 block text-sm font-medium ${text}`}
                       >
                                                 Patient ID / UHID              
-                               {" "}
+                               
                       </label>
-                                           {" "}
+                                           
                       <input
                         type="text"
                         value={bill.patient_id || bill.uhid || ""}
@@ -822,18 +846,18 @@ function BillEditScreen({ expectedType }) {
                         )}
                         className={`${input} disabled:cursor-not-allowed disabled:opacity-75`}
                       />
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <label
                         className={`mb-2 block text-sm font-medium ${text}`}
                       >
                                                 Mobile Number                  
-                           {" "}
+                           
                       </label>
-                                           {" "}
+                                           
                       <input
                         type="text"
                         value={
@@ -848,18 +872,18 @@ function BillEditScreen({ expectedType }) {
                         )}
                         className={`${input} disabled:cursor-not-allowed disabled:opacity-75`}
                       />
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <label
                         className={`mb-2 block text-sm font-medium ${text}`}
                       >
                                                 Patient Name                    
-                         {" "}
+                         
                       </label>
-                                           {" "}
+                                           
                       <input
                         type="text"
                         value={bill.patient_name || ""}
@@ -869,25 +893,25 @@ function BillEditScreen({ expectedType }) {
                         )}
                         className={`${input} disabled:cursor-not-allowed disabled:opacity-75`}
                       />
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <label
                         className={`mb-2 block text-sm font-medium ${text}`}
                       >
                                                 Bill Date *                    
-                         {" "}
+                         
                       </label>
-                                           {" "}
+                                           
                       <div className="relative">
-                                               {" "}
+                                               
                         <CalendarDays
                           size={16}
                           className={`absolute left-3 top-1/2 -translate-y-1/2 ${muted}`}
                         />
-                                               {" "}
+                                               
                         <input
                           type="date"
                           value={dateOnly(bill.bill_date)}
@@ -896,20 +920,20 @@ function BillEditScreen({ expectedType }) {
                           )}
                           className={`${input} pl-9 disabled:cursor-not-allowed disabled:opacity-75`}
                         />
-                                             {" "}
+                                             
                       </div>
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <label
                         className={`mb-2 block text-sm font-medium ${text}`}
                       >
                                                 Doctor Name *                  
-                           {" "}
+                           
                       </label>
-                                           {" "}
+                                           
                       <input
                         type="text"
                         value={bill.doctor_name || ""}
@@ -919,18 +943,18 @@ function BillEditScreen({ expectedType }) {
                         )}
                         className={`${input} disabled:cursor-not-allowed disabled:opacity-75`}
                       />
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <label
                         className={`mb-2 block text-sm font-medium ${text}`}
                       >
                                                 Psychologist Name              
-                               {" "}
+                               
                       </label>
-                                           {" "}
+                                           
                       <input
                         type="text"
                         value={bill.psychologist_name || ""}
@@ -940,18 +964,18 @@ function BillEditScreen({ expectedType }) {
                         )}
                         className={`${input} disabled:cursor-not-allowed disabled:opacity-75`}
                       />
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <label
                         className={`mb-2 block text-sm font-medium ${text}`}
                       >
                                                 Rate Category                  
-                           {" "}
+                           
                       </label>
-                                           {" "}
+                                           
                       <input
                         type="text"
                         value={bill.rate_category || "General IP"}
@@ -960,18 +984,17 @@ function BillEditScreen({ expectedType }) {
                         )}
                         className={`${input} disabled:cursor-not-allowed disabled:opacity-75`}
                       />
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <label
                         className={`mb-2 block text-sm font-medium ${text}`}
                       >
-                                                Room Type                    
-                         {" "}
+                                                Room Type                      
                       </label>
-                                           {" "}
+                                           
                       <select
                         value={String(bill.room_type_id ?? "")}
                         onChange={(event) => {
@@ -993,47 +1016,47 @@ function BillEditScreen({ expectedType }) {
                         className={input}
                         required
                       >
-                                               {" "}
+                                               
                         <option value="">Select room type</option>             
-                                 {" "}
+                                 
                         {roomTypes.map((room) => (
                           <option key={room.id} value={String(room.id)}>
                                                         {room.name}             
-                                       {" "}
+                                       
                           </option>
                         ))}
-                                             {" "}
+                                             
                       </select>
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <label
                         className={`mb-2 block text-sm font-medium ${text}`}
                       >
                                                 Admission Date                  
-                           {" "}
+                           
                       </label>
-                                           {" "}
+                                           
                       <input
                         type="date"
                         value={dateOnly(bill.admission_date)}
                         disabled
                         className={`${input} disabled:cursor-not-allowed disabled:opacity-75`}
                       />
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <label
                         className={`mb-2 block text-sm font-medium ${text}`}
                       >
                                                 Discharge Date                  
-                           {" "}
+                           
                       </label>
-                                           {" "}
+                                           
                       <input
                         type="date"
                         max={today()} // min={dateOnly(bill.admission_date) || undefined}
@@ -1058,18 +1081,17 @@ function BillEditScreen({ expectedType }) {
                         }}
                         className={input}
                       />
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <label
                         className={`mb-2 block text-sm font-medium ${text}`}
                       >
-                                                Bed Number                    
-                         {" "}
+                                                Bed Number                      
                       </label>
-                                           {" "}
+                                           
                       <input
                         type="text"
                         value={bill.bed_number ?? ""}
@@ -1083,51 +1105,51 @@ function BillEditScreen({ expectedType }) {
                         placeholder="Enter bed number"
                         className={input}
                       />
-                                         {" "}
+                                         
                     </div>
-                                     {" "}
+                                     
                   </div>
-                                 {" "}
+                                 
                 </section>
-                                {/* Services & Charges */}               {" "}
+                                {/* Services & Charges */}               
                 <section>
-                                   {" "}
+                                   
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                                       {" "}
+                                       
                     <div>
-                                           {" "}
+                                           
                       <h2 className={`text-sm font-semibold ${text}`}>
                                                 Services & Charges              
-                               {" "}
+                               
                       </h2>
-                                           {" "}
+                                           
                       <p className={`mt-1 text-xs ${muted}`}>
                                                 Select a service. The applicable
                         rate is loaded                         automatically.  
-                                           {" "}
+                                           
                       </p>
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <button
                       type="button"
                       onClick={addItem}
                       className="inline-flex h-9 items-center gap-2 rounded-md bg-[#3E439C] px-3 text-sm font-medium text-white hover:bg-[#323780]"
                     >
                                             <Plus size={15} /> Add Service      
-                                   {" "}
+                                   
                     </button>
-                                     {" "}
+                                     
                   </div>
-                                   {" "}
+                                   
                   <div
                     className={`w-full overflow-x-auto rounded-md border ${border}`}
                   >
-                                       {" "}
+                                       
                     <table className="w-full min-w-[1200px] table-fixed text-sm">
-                                           {" "}
+                                           
                       <colgroup>
-                                               {" "}
+                                               
                         <col style={{ width: "185px" }} />                     
                           <col style={{ width: "370px" }} />                   
                             <col style={{ width: "90px" }} />                   
@@ -1136,9 +1158,9 @@ function BillEditScreen({ expectedType }) {
                                 <col style={{ width: "100px" }} />             
                                   <col style={{ width: "120px" }} />           
                                     <col style={{ width: "48px" }} />           
-                                 {" "}
+                                 
                       </colgroup>
-                                           {" "}
+                                           
                       <thead
                         className={
                           dark
@@ -1146,56 +1168,56 @@ function BillEditScreen({ expectedType }) {
                             : "bg-slate-50 text-slate-600"
                         }
                       >
-                                               {" "}
+                                               
                         <tr>
-                                                   {" "}
+                                                   
                           <th className="px-3 py-3 text-left text-xs font-semibold">
                                                         Service Date            
-                                         {" "}
+                                         
                           </th>
-                                                   {" "}
+                                                   
                           <th className="px-3 py-3 text-left text-xs font-semibold">
                                                         IP Service              
-                                       {" "}
+                                       
                           </th>
-                                                   {" "}
+                                                   
                           <th className="px-3 py-3 text-right text-xs font-semibold">
                                                         Quantity                
-                                     {" "}
+                                     
                           </th>
-                                                   {" "}
+                                                   
                           <th className="px-3 py-3 text-right text-xs font-semibold">
                                                         Rate (₹)                
-                                     {" "}
+                                     
                           </th>
-                                                   {" "}
+                                                   
                           <th className="px-3 py-3 text-right text-xs font-semibold">
                                                         Gross Amount            
-                                         {" "}
+                                         
                           </th>
-                                                   {" "}
+                                                   
                           <th className="px-3 py-3 text-right text-xs font-semibold">
                                                         Discount (₹)            
-                                         {" "}
+                                         
                           </th>
-                                                   {" "}
+                                                   
                           <th className="px-3 py-3 text-right text-xs font-semibold">
                                                         GST (₹)                
-                                     {" "}
+                                     
                           </th>
-                                                   {" "}
+                                                   
                           <th className="px-3 py-3 text-right text-xs font-semibold">
                                                         Net Amount              
-                                       {" "}
+                                       
                           </th>
                                                     <th className="px-2 py-3" />
-                                                 {" "}
+                                                 
                         </tr>
-                                             {" "}
+                                             
                       </thead>
-                                           {" "}
+                                           
                       <tbody>
-                                               {" "}
+                                               
                         {items.map((item, index) => {
                           const isAutomatedIPService =
                             restrictAutoServices &&
@@ -1234,9 +1256,9 @@ function BillEditScreen({ expectedType }) {
 
                           return (
                             <tr key={item.key} className={`border-t ${border}`}>
-                                                           {" "}
+                                                           
                               <td className="px-3 py-2.5 align-middle">
-                                                               {" "}
+                                                               
                                 <input
                                   type="date"
                                   max={today()}
@@ -1251,13 +1273,13 @@ function BillEditScreen({ expectedType }) {
                                   aria-label={`Service date for item ${index + 1}`}
                                   required
                                 />
-                                                             {" "}
+                                                             
                               </td>
-                                                           {" "}
+                                                           
                               <td className="px-3 py-2.5 align-middle">
-                                                               {" "}
+                                                               
                                 <div className="min-w-0 overflow-hidden">
-                                                                   {" "}
+                                                                   
                                   <SearchableDropdown
                                     value={
                                       services.find(
@@ -1299,9 +1321,9 @@ function BillEditScreen({ expectedType }) {
                                     minSearchLength={0}
                                     className="w-full min-w-0"
                                   />
-                                                                 {" "}
+                                                                 
                                 </div>
-                                                               {" "}
+                                                               
                                 {(item.requires_special_note ||
                                   services.find(
                                     (svc) =>
@@ -1309,15 +1331,15 @@ function BillEditScreen({ expectedType }) {
                                       String(item.service_id),
                                   )?.requires_special_note) && (
                                   <div className="mt-2">
-                                                                       {" "}
+                                                                       
                                     <label
                                       className={`mb-1 block text-xs font-medium ${text}`}
                                     >
                                                                            
                                       Special note *                            
-                                             {" "}
+                                             
                                     </label>
-                                                                       {" "}
+                                                                       
                                     <textarea
                                       value={item.special_note || ""}
                                       onChange={(event) =>
@@ -1331,30 +1353,30 @@ function BillEditScreen({ expectedType }) {
                                       className={`${input} min-h-[64px] resize-y`}
                                       required
                                     />
-                                                                     {" "}
+                                                                     
                                   </div>
                                 )}
-                                                               {" "}
+                                                               
                                 {item.priceLoading && (
                                   <p className={`mt-1 text-xs ${muted}`}>
                                                                         Loading
                                     applicable price…                          
-                                           {" "}
+                                           
                                   </p>
                                 )}
-                                                               {" "}
+                                                               
                                 {item.priceError && (
                                   <p className="mt-1 text-xs text-red-500">
-                                                                       {" "}
+                                                                       
                                     {item.priceError}                           
-                                         {" "}
+                                         
                                   </p>
                                 )}
-                                                               {" "}
+                                                               
                                 {bill.bill_type === "IP" && item.service_id && (
                                   <p className={`mt-1 text-xs ${muted}`}>
                                                                         Charged
-                                    under:                                    {" "}
+                                    under:                                    
                                     {item.room_type_name ||
                                       roomTypes.find(
                                         (room) =>
@@ -1362,18 +1384,18 @@ function BillEditScreen({ expectedType }) {
                                           String(item.room_type_id),
                                       )?.name ||
                                       "Room type not recorded"}
-                                                                       {" "}
+                                                                       
                                     {item.bed_number
                                       ? ` · Bed ${item.bed_number}`
                                       : " · Bed not recorded"}
-                                                                     {" "}
+                                                                     
                                   </p>
                                 )}
-                                                             {" "}
+                                                             
                               </td>
-                                                           {" "}
+                                                           
                               <td className="px-3 py-2.5 align-middle">
-                                                               {" "}
+                                                               
                                 <input
                                   type="number"
                                   min="0.01"
@@ -1389,11 +1411,11 @@ function BillEditScreen({ expectedType }) {
                                   aria-label={`Quantity for item ${index + 1}`}
                                   required
                                 />
-                                                             {" "}
+                                                             
                               </td>
-                                                           {" "}
+                                                           
                               <td className="px-3 py-2.5 align-middle">
-                                                               {" "}
+                                                               
                                 {isFrontendRateService(item.service_name) ? (
                                   <input
                                     type="number"
@@ -1414,34 +1436,33 @@ function BillEditScreen({ expectedType }) {
                                   <div
                                     className={`flex h-10 w-full min-w-0 items-center justify-end overflow-hidden rounded-md border px-2 text-sm ${border} ${muted} ${dark ? "bg-slate-800/70" : "bg-slate-50"}`}
                                   >
-                                                                       {" "}
+                                                                       
                                     <span className="truncate">
-                                                                           {" "}
+                                                                           
                                       {item.priceLoading
                                         ? "Loading…"
                                         : money(rate)}
-                                                                         {" "}
+                                                                         
                                     </span>
-                                                                     {" "}
+                                                                     
                                   </div>
                                 )}
-                                                             {" "}
+                                                             
                               </td>
-                                                           {" "}
+                                                           
                               <td
                                 className={`px-3 py-2.5 text-right align-middle ${muted}`}
                               >
-                                                               {" "}
+                                                               
                                 <span className="whitespace-nowrap">
-                                                                   {" "}
-                                  {money(gross)}                             
-                                   {" "}
+                                                                   
+                                  {money(gross)}                               
                                 </span>
-                                                             {" "}
+                                                             
                               </td>
-                                                           {" "}
+                                                           
                               <td className="px-3 py-2.5 align-middle">
-                                                               {" "}
+                                                               
                                 <input
                                   type="number"
                                   min="0"
@@ -1455,33 +1476,33 @@ function BillEditScreen({ expectedType }) {
                                   }
                                   aria-label={`Discount for item ${index + 1}`}
                                 />
-                                                             {" "}
+                                                             
                               </td>
-                                                           {" "}
+                                                           
                               <td className="px-3 py-2.5 align-middle">
-                                                               {" "}
+                                                               
                                 <span
                                   className={`block text-right whitespace-nowrap ${muted}`}
                                   aria-label={`Automatically calculated GST for item ${index + 1}`}
                                 >
                                   {money(calculatedGST)}
                                 </span>
-                                                             {" "}
+                                                             
                               </td>
-                                                           {" "}
+                                                           
                               <td
                                 className={`px-3 py-2.5 text-right align-middle font-semibold ${text}`}
                               >
-                                                               {" "}
+                                                               
                                 <span className="whitespace-nowrap">
                                                                     {money(net)}
-                                                                 {" "}
+                                                                 
                                 </span>
-                                                             {" "}
+                                                             
                               </td>
-                                                           {" "}
+                                                           
                               <td className="px-2 py-2.5 text-center align-middle">
-                                                               {" "}
+                                                               
                                 <button
                                   type="button"
                                   title={
@@ -1499,45 +1520,44 @@ function BillEditScreen({ expectedType }) {
                                   }
                                   className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30 dark:hover:bg-red-950/30"
                                 >
-                                                                   {" "}
+                                                                   
                                   <Trash2 size={16} />                         
-                                       {" "}
+                                       
                                 </button>
-                                                             {" "}
+                                                             
                               </td>
-                                                         {" "}
+                                                         
                             </tr>
                           );
                         })}
-                                             {" "}
+                                             
                       </tbody>
-                                         {" "}
+                                         
                     </table>
-                                     {" "}
+                                     
                   </div>
-                                 {" "}
+                                 
                 </section>
-                               {" "}
+                               
                 <section className={`rounded-lg border p-4 ${border} ${panel}`}>
-                                   {" "}
+                                   
                   <div className="mb-3 flex items-center gap-2">
-                                       {" "}
+                                       
                     <FileText size={17} className="text-[#3E439C]" />           
-                           {" "}
+                           
                     <h2 className={`text-sm font-semibold ${text}`}>
-                                            Billing Notes                  
-                       {" "}
+                                            Billing Notes                    
                     </h2>
-                                     {" "}
+                                     
                   </div>
-                                   {" "}
+                                   
                   <label
                     htmlFor="ip-billing-notes"
                     className={`mb-2 block text-sm font-medium ${text}`}
                   >
-                                        Notes (optional)                  {" "}
+                                        Notes (optional)                  
                   </label>
-                                   {" "}
+                                   
                   <textarea
                     id="ip-billing-notes"
                     rows={4}
@@ -1556,106 +1576,105 @@ function BillEditScreen({ expectedType }) {
                         : "border-slate-200 bg-white text-slate-800 placeholder:text-slate-400"
                     }`}
                   />
-                                 {" "}
+                                 
                 </section>
-                               {" "}
+                               
                 <section className={`rounded-lg border p-4 ${border} ${panel}`}>
-                                   {" "}
+                                   
                   <div
                     className={`ml-auto max-w-xl space-y-2 rounded-md p-3 ${dark ? "bg-slate-900/50" : "bg-[#F6F6FC]"}`}
                   >
-                                       {" "}
+                                       
                     <h2 className={`font-semibold ${text}`}>Bill Summary</h2>   
-                                   {" "}
+                                   
                     <div className="flex justify-between text-sm">
-                                           {" "}
+                                           
                       <span className={muted}>Services subtotal</span>         
-                                 {" "}
-                      <span className={text}>{money(subtotal)}</span>           
-                             {" "}
+                                 <span className={text}>{money(subtotal)}</span>
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div className="flex justify-between text-sm">
-                                           {" "}
+                                           
                       <span className={muted}>Service discounts</span>         
-                                 {" "}
+                                 
                       <span className={text}>− {money(discounts)}</span>       
-                                 {" "}
+                                 
                     </div>
-                                       {" "}
+                                       
                     <div className="flex justify-between text-sm">
-                                           {" "}
+                                           
                       <span className={muted}>Bill discount</span>             
-                             {" "}
+                             
                       <span className={text}>
                                                 − {money(bill.discount_amount)} 
-                                           {" "}
+                                           
                       </span>
-                                         {" "}
+                                         
                     </div>
-                                       {" "}
+                                       
                     <div className="flex justify-between text-sm">
                                             <span className={muted}>GST</span> 
-                                         {" "}
+                                         
                       <span className={text}>{money(gst)}</span>               
-                         {" "}
+                         
                     </div>
-                                       {" "}
+                                       
                     <div
                       className={`flex justify-between border-t pt-3 font-semibold ${border}`}
                     >
-                                           {" "}
+                                           
                       <span className={text}>Revised bill total</span>         
                                   <span className={text}>{money(total)}</span> 
-                                       {" "}
+                                       
                     </div>
-                                       {" "}
+                                       
                     <p className={`text-xs ${muted}`}>
                                             Existing payment and refund records
                       are not changed by                       this edit. The
                       outstanding balance is recalculated from                  
-                          the revised total.                    {" "}
+                          the revised total.                    
                     </p>
-                                     {" "}
+                                     
                   </div>
-                                 {" "}
+                                 
                 </section>
-                               {" "}
+                               
                 <div className="flex justify-end gap-2">
-                                   {" "}
+                                   
                   <button
                     type="button"
                     onClick={() => navigate(-1)}
                     className={`h-10 rounded-md border px-4 text-sm ${border} ${text}`}
                   >
-                                        Cancel                  {" "}
+                                        Cancel                  
                   </button>
-                                   {" "}
+                                   
                   <button
                     type="submit"
                     disabled={saving || items.length === 0}
                     className="inline-flex h-10 items-center gap-2 rounded-md bg-[#3E439C] px-4 text-sm font-semibold text-white disabled:opacity-60"
                   >
-                                       {" "}
+                                       
                     {saving ? (
                       <RefreshCw size={16} className="animate-spin" />
                     ) : (
                       <Save size={16} />
-                    )}{" "}
+                    )}
                                         {saving ? "Saving…" : "Save Changes"}   
-                                 {" "}
+                                 
                   </button>
-                                 {" "}
+                                 
                 </div>
-                             {" "}
+                             
               </form>
             )
           )}
-                    <AppFooter />       {" "}
+                    <AppFooter />       
         </main>
-             {" "}
+             
       </div>
-           {" "}
+           
       <ConfirmDialog
         isOpen={confirmDischargeOpen}
         title="Confirm patient discharge"
@@ -1680,7 +1699,7 @@ function BillEditScreen({ expectedType }) {
           setConfirmDischargeOpen(false);
         }}
       />
-         {" "}
+         
     </div>
   );
 }

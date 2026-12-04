@@ -71,7 +71,9 @@ const isFrontendRateService = (serviceName) =>
   );
 
 // GST is calculated per billed day. The room-rent rate represents one day's rent.
-const calculateRoomRentGST = (dailyRate, quantity) => {
+const calculateRoomRentGST = (dailyRate, quantity, roomTypeName) => {
+  if (String(roomTypeName || "").trim().toUpperCase() === "PICU") return 0;
+
   const rate = Math.max(0, Number(dailyRate) || 0);
   const days = Math.max(0, Number(quantity) || 0);
 
@@ -315,6 +317,9 @@ export default function CreateIPBill() {
   const labelClass = `mb-2 block text-[13px] font-medium ${
     dark ? "text-slate-300" : "text-slate-600"
   }`;
+
+  const selectedRoomTypeName =
+    roomTypes.find((room) => String(room.id) === String(roomTypeId))?.name || "";
 
   const isGstEligible = (category, item) => {
     const group = serviceGroups.find(
@@ -1051,7 +1056,7 @@ export default function CreateIPBill() {
           const discount = Math.min(gross, requestedDiscount);
 
           const gst = isGstEligible(category, item)
-            ? calculateRoomRentGST(rate, quantity)
+            ? calculateRoomRentGST(rate, quantity, selectedRoomTypeName)
             : 0;
 
           return {
@@ -1266,7 +1271,7 @@ export default function CreateIPBill() {
             discount_amount: Number(item.discount_amount || 0),
 
             gst_amount: gstEligible
-              ? calculateRoomRentGST(item.rate, item.quantity)
+              ? calculateRoomRentGST(item.rate, item.quantity, selectedRoomTypeName)
               : 0,
           };
         }),
@@ -1814,7 +1819,7 @@ export default function CreateIPBill() {
                           const gstEligible = isGstEligible(category, item);
 
                           const gstAmount = gstEligible
-                            ? calculateRoomRentGST(rate, quantity)
+                            ? calculateRoomRentGST(rate, quantity, selectedRoomTypeName)
                             : 0;
 
                           const netWithGst =
